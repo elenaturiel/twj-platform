@@ -18,6 +18,8 @@ test("Excel: Jaime descarga la plantilla, la rellena y sube entreno y dieta de u
   const stamp = Date.now() % 1_000_000;
   const block = `Bloque Excel ${stamp}`;
   const newFood = `Bebida de avena ${stamp}`;
+  const otherFood = `Manzana reineta ${stamp}`;
+  const newExercises = [`Remo invertido ${stamp}`, `Plancha lateral ${stamp}`];
   XLSX.utils.sheet_add_json(
     wb.Sheets.Entreno!,
     [
@@ -35,6 +37,7 @@ test("Excel: Jaime descarga la plantilla, la rellena y sube entreno y dieta de u
       },
       // Rellenado a mano: bloque, día y sesión solo en la primera fila; sin tildes ni mayúsculas
       { Ejercicio: "peso muerto RUMANO", Series: "3", Reps: "10" },
+      ...newExercises.map((Ejercicio) => ({ Ejercicio, Series: "3", Reps: "12" })),
       {
         Bloque: block,
         Semana: "1",
@@ -57,6 +60,7 @@ test("Excel: Jaime descarga la plantilla, la rellena y sube entreno y dieta de u
     wb.Sheets.Dieta!,
     [
       { Semana: "1", Día: "Lunes", Comida: "Desayuno", Plato: "Porridge", Alimento: newFood, "Cantidad (g)": "200" },
+      { Alimento: otherFood, Unidades: "1" },
       { Alimento: "copos de avena EXTRA suaves", "Cantidad (g)": "50" }, // mismo día, comida y plato
       { Semana: "1", Día: "Lunes", Comida: "Cena", Alimento: "Huevos cocidos camperos", Unidades: "2" },
       { Semana: "2", Día: "Martes", Comida: "Comida", Alimento: "Lentejas", "Cantidad (g)": "250" },
@@ -81,7 +85,23 @@ test("Excel: Jaime descarga la plantilla, la rellena y sube entreno y dieta de u
   const unknownFoods = dieta.getByRole("note", { name: "No están en tu biblioteca" });
   await expect(unknownFoods).toContainText(newFood);
   await expect(unknownFoods).not.toContainText(/copos de avena/i);
-  await expect(entreno.getByRole("note", { name: "No están en tu biblioteca" })).toHaveCount(0);
+
+  // «¿Quieres añadirlo? Sí / No», uno a uno
+  await unknownFoods.getByRole("button", { name: `Sí, añadir ${newFood}` }).click();
+  await expect(page.getByText(`«${newFood}» añadido a la biblioteca de alimentos`)).toBeVisible();
+  await expect(unknownFoods).toContainText(`Añadidos: ${newFood}`);
+  await unknownFoods.getByRole("button", { name: `No añadir ${otherFood}` }).click();
+  await expect(unknownFoods).toContainText(`No añadidos: ${otherFood}`);
+  const { data: addedFood } = await db.from("foods").select("verified, kcal").eq("name", newFood).single();
+  expect(addedFood).toEqual({ verified: false, kcal: null }); // sin datos inventados
+
+  // …y todos de golpe
+  const unknownExercises = entreno.getByRole("note", { name: "No están en tu biblioteca" });
+  await expect(unknownExercises).toContainText("2 ejercicios no están en la biblioteca de ejercicios");
+  await unknownExercises.getByRole("button", { name: "Sí, añadir los 2" }).click();
+  await expect(page.getByText("2 ejercicios añadidos a la biblioteca de ejercicios")).toBeVisible();
+  const { data: addedExercises } = await db.from("exercises").select("name, modality").in("name", newExercises);
+  expect(addedExercises?.map((e) => [e.name, e.modality]).sort()).toEqual(newExercises.map((n) => [n, "gym"]).sort());
 
   // Dieta primero (el entreno navega a la ficha al terminar)
   const year = 2040 + (stamp % 40);
@@ -111,7 +131,7 @@ test("Excel: Jaime descarga la plantilla, la rellena y sube entreno y dieta de u
   const desayuno = lunes.meals.find((m) => m.slot === "breakfast")!;
   expect(desayuno.title).toBe("Porridge");
   expect(desayuno.meal_items[0]).toMatchObject({ quantity_g: 200, foods: { name: newFood, verified: false } });
-  expect(desayuno.meal_items).toHaveLength(2);
+  expect(desayuno.meal_items).toHaveLength(3);
 
   // 4) Y el entreno
   await page.goto(`/panel/importar?cliente=${client!.id}`);
@@ -135,5 +155,6 @@ test("Excel: Jaime descarga la plantilla, la rellena y sube entreno y dieta de u
   expect(items.map((i) => [i.name, (i.exercises as unknown as { name: string } | null)?.name])).toEqual([
     [null, "Sentadilla trasera"],
     [null, "Peso muerto rumano"],
+    ...newExercises.map((n) => [null, n]),
   ]);
 });

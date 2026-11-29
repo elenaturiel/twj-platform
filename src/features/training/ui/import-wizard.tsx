@@ -14,7 +14,9 @@ import {
   type ColumnMapping,
   type ImportField,
 } from "@/domain/training/import";
+import type { Modality } from "@/domain/training/prescription";
 import { importParsedBlocks } from "../staff-actions";
+import { addExercisesToLibrary } from "@/features/import/library-actions";
 import { NotInLibrary, notInLibrary } from "@/features/import/not-in-library";
 
 export type Sheet = { fileName: string; headers: string[]; rows: Record<string, unknown>[] };
@@ -38,16 +40,16 @@ export function ImportWizard({
   const [pending, start] = useTransition();
 
   const result = useMemo(() => parseWorkoutRows(sheet.rows, mapping), [sheet, mapping]);
-  const unknown = useMemo(
-    () =>
-      notInLibrary(
-        result.blocks.flatMap((b) =>
-          b.weeks.flatMap((w) => w.sessions.flatMap((s) => s.parts.flatMap((p) => p.items.map((it) => it.exercise)))),
-        ),
-        library,
-      ),
-    [result, library],
-  );
+  // Ejercicio → modalidad con la que aparece por primera vez (para añadirlo bien a la biblioteca)
+  const modalityOf = useMemo(() => {
+    const m = new Map<string, Modality>();
+    for (const b of result.blocks)
+      for (const w of b.weeks)
+        for (const ses of w.sessions)
+          for (const p of ses.parts) for (const it of p.items) if (!m.has(it.exercise)) m.set(it.exercise, p.modality);
+    return m;
+  }, [result]);
+  const unknown = useMemo(() => notInLibrary([...modalityOf.keys()], library), [modalityOf, library]);
   // Con la plantilla todas las columnas se asignan solas: el paso se pliega
   const autoMapped = (Object.keys(IMPORT_FIELDS) as ImportField[]).every(
     (f) => !IMPORT_FIELDS[f].required || mapping[f],
@@ -157,10 +159,13 @@ export function ImportWizard({
                     </li>
                   ))}
                 </ul>
-                <NotInLibrary names={unknown}>
-                  se guardarán con el nombre tal cual, sin vídeo ni ficha. Si alguno es una errata de un ejercicio que
-                  ya tienes, corrígelo en el Excel y vuelve a subirlo.
-                </NotInLibrary>
+                <NotInLibrary
+                  kind="exercise"
+                  names={unknown}
+                  onAdd={(names) =>
+                    addExercisesToLibrary(names.map((name) => ({ name, modality: modalityOf.get(name) ?? "gym" })))
+                  }
+                />
                 <div className="grid gap-3 sm:grid-cols-[2fr_1fr_auto] sm:items-end">
                   <div className="space-y-1">
                     <Label htmlFor="target">Importar como</Label>
