@@ -11,6 +11,7 @@ import { parseDietRows } from "@/domain/nutrition/import";
 import { SLOT_LABELS } from "@/domain/nutrition/macros";
 import { mondayOf } from "@/domain/training/week";
 import { importDietPlan } from "../import-actions";
+import { NotInLibrary, notInLibrary } from "@/features/import/not-in-library";
 
 const DAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 
@@ -19,10 +20,12 @@ export function DietImport({
   clients,
   defaultClientId,
   sheet,
+  library = [],
 }: {
   clients: { id: string; name: string }[];
   defaultClientId?: string;
   sheet: { fileName: string; headers: string[]; rows: Record<string, unknown>[] };
+  library?: string[];
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -31,6 +34,7 @@ export function DietImport({
   const [templateName, setTemplateName] = useState(sheet.fileName.replace(/\.[^.]+$/, ""));
   const result = useMemo(() => parseDietRows(sheet.rows, sheet.headers), [sheet]);
   const weekStart = date ? mondayOf(date) : "";
+  const unknown = useMemo(() => notInLibrary(result.foods, library), [result, library]);
 
   if (!result.rowCount && !result.errors.length)
     return <p className="text-sm text-muted-foreground">La pestaña «Dieta» está vacía.</p>;
@@ -76,6 +80,10 @@ export function DietImport({
               {result.foods.length} alimentos distintos. Los que no estén en tu base se crearán sin datos nutricionales
               para que los completes en Biblioteca → Alimentos.
             </p>
+            <NotInLibrary names={unknown}>
+              se crearán sin datos nutricionales. Si alguno es una errata de un alimento que ya tienes, corrígelo en el
+              Excel y vuelve a subirlo.
+            </NotInLibrary>
             <div className="grid gap-3 sm:grid-cols-[2fr_1fr_auto] sm:items-end">
               <div className="space-y-1">
                 <Label htmlFor="dtarget">Importar como</Label>

@@ -15,6 +15,7 @@ import {
   type ImportField,
 } from "@/domain/training/import";
 import { importParsedBlocks } from "../staff-actions";
+import { NotInLibrary, notInLibrary } from "@/features/import/not-in-library";
 
 export type Sheet = { fileName: string; headers: string[]; rows: Record<string, unknown>[] };
 
@@ -23,10 +24,12 @@ export function ImportWizard({
   clients,
   defaultClientId,
   sheet,
+  library = [],
 }: {
   clients: { id: string; name: string }[];
   defaultClientId?: string;
   sheet: Sheet;
+  library?: string[];
 }) {
   const router = useRouter();
   const [mapping, setMapping] = useState<ColumnMapping>(() => suggestMapping(sheet.headers));
@@ -35,6 +38,16 @@ export function ImportWizard({
   const [pending, start] = useTransition();
 
   const result = useMemo(() => parseWorkoutRows(sheet.rows, mapping), [sheet, mapping]);
+  const unknown = useMemo(
+    () =>
+      notInLibrary(
+        result.blocks.flatMap((b) =>
+          b.weeks.flatMap((w) => w.sessions.flatMap((s) => s.parts.flatMap((p) => p.items.map((it) => it.exercise)))),
+        ),
+        library,
+      ),
+    [result, library],
+  );
   // Con la plantilla todas las columnas se asignan solas: el paso se pliega
   const autoMapped = (Object.keys(IMPORT_FIELDS) as ImportField[]).every(
     (f) => !IMPORT_FIELDS[f].required || mapping[f],
@@ -144,6 +157,10 @@ export function ImportWizard({
                     </li>
                   ))}
                 </ul>
+                <NotInLibrary names={unknown}>
+                  se guardarán con el nombre tal cual, sin vídeo ni ficha. Si alguno es una errata de un ejercicio que
+                  ya tienes, corrígelo en el Excel y vuelve a subirlo.
+                </NotInLibrary>
                 <div className="grid gap-3 sm:grid-cols-[2fr_1fr_auto] sm:items-end">
                   <div className="space-y-1">
                     <Label htmlFor="target">Importar como</Label>

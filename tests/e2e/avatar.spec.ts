@@ -14,7 +14,12 @@ test("el cliente pone su foto de perfil y aparece en el menú de su cuenta", asy
 
   await login(page, "cliente2@twj.local");
   await page.goto("/perfil");
-  await page.getByLabel("Foto de perfil").setInputFiles({ name: "yo.png", mimeType: "image/png", buffer: PNG });
+  // Como una persona: pulsa «Poner foto» y elige el archivo (reintenta hasta que la página haya cargado)
+  await expect(async () => {
+    const chooser = page.waitForEvent("filechooser", { timeout: 2_000 });
+    await page.getByRole("button", { name: "Poner foto" }).click();
+    await (await chooser).setFiles({ name: "yo.png", mimeType: "image/png", buffer: PNG });
+  }).toPass({ timeout: 20_000 });
   await expect(page.getByText("Foto de perfil actualizada")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("img", { name: "Tu foto de perfil" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Tu cuenta" }).locator("img")).toBeVisible();

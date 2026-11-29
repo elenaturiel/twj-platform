@@ -7,9 +7,23 @@ const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,
 const TRAINING_NAMES = ["entreno", "entrenamiento", "rutinas", "rutina", "training"];
 const DIET_NAMES = ["dieta", "menu", "menus", "nutricion", "comidas"];
 
-function readSheet(ws: XLSX.WorkSheet, name: string): SheetData {
-  const headers = (XLSX.utils.sheet_to_json<string[]>(ws, { header: 1 })[0] ?? []).map((h) => String(h ?? "").trim());
-  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: "", raw: false });
+/**
+ * Las cabeceras suelen ir en la fila 1, pero si alguien añade un título encima se buscan
+ * en las 10 primeras filas (la primera que tenga la columna clave: «Ejercicio» o «Alimento»).
+ */
+function readSheet(ws: XLSX.WorkSheet, name: string, key: string): SheetData {
+  const grid = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, defval: "", raw: false, blankrows: true });
+  const found = grid.slice(0, 10).findIndex((r) => r.some((c) => norm(String(c ?? "")).startsWith(key)));
+  const at = Math.max(found, 0);
+  const headers = (grid[at] ?? []).map((h) => String(h ?? "").trim());
+  const range = XLSX.utils.decode_range(ws["!ref"] ?? "A1");
+  range.s.r += at;
+  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, {
+    defval: "",
+    raw: false,
+    range,
+    blankrows: true,
+  });
   return { name, headers: headers.filter(Boolean), rows };
 }
 
@@ -22,13 +36,20 @@ export function readImportWorkbook(data: ArrayBuffer | Uint8Array): {
   diet: SheetData | null;
 } {
   const wb = XLSX.read(data, { cellDates: false });
-  const find = (names: string[]) => wb.SheetNames.find((n) => names.includes(norm(n)));
+  // Nombre exacto primero; si no, que lo contenga («Entreno - Tabla 1» al exportar desde
+  // Numbers), sin confundirlo con las pestañas de ejemplo de la plantilla
+  const find = (names: string[]) =>
+    wb.SheetNames.find((n) => names.includes(norm(n))) ??
+    wb.SheetNames.find((n) => {
+      const words = norm(n).split(/[^a-z0-9]+/);
+      return !words.includes("ejemplo") && names.some((k) => words.includes(k));
+    });
   const t = find(TRAINING_NAMES);
   const d = find(DIET_NAMES);
   const fallback = !t && !d && wb.SheetNames.length ? wb.SheetNames[0] : undefined;
   const trainingName = t ?? fallback;
   return {
-    training: trainingName ? readSheet(wb.Sheets[trainingName]!, trainingName) : null,
-    diet: d ? readSheet(wb.Sheets[d]!, d) : null,
+    training: trainingName ? readSheet(wb.Sheets[trainingName]!, trainingName, "ejercicio") : null,
+    diet: d ? readSheet(wb.Sheets[d]!, d, "alimento") : null,
   };
 }

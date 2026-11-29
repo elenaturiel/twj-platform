@@ -33,6 +33,8 @@ test("Excel: Jaime descarga la plantilla, la rellena y sube entreno y dieta de u
         Reps: "8-10",
         Descanso: "2:00",
       },
+      // Rellenado a mano: bloque, día y sesión solo en la primera fila; sin tildes ni mayúsculas
+      { Ejercicio: "peso muerto RUMANO", Series: "3", Reps: "10" },
       {
         Bloque: block,
         Semana: "1",
@@ -55,6 +57,7 @@ test("Excel: Jaime descarga la plantilla, la rellena y sube entreno y dieta de u
     wb.Sheets.Dieta!,
     [
       { Semana: "1", Día: "Lunes", Comida: "Desayuno", Plato: "Porridge", Alimento: newFood, "Cantidad (g)": "200" },
+      { Alimento: "copos de avena EXTRA suaves", "Cantidad (g)": "50" }, // mismo día, comida y plato
       { Semana: "1", Día: "Lunes", Comida: "Cena", Alimento: "Huevos cocidos camperos", Unidades: "2" },
       { Semana: "2", Día: "Martes", Comida: "Comida", Alimento: "Lentejas", "Cantidad (g)": "250" },
     ],
@@ -75,6 +78,10 @@ test("Excel: Jaime descarga la plantilla, la rellena y sube entreno y dieta de u
   const dieta = page.getByRole("region", { name: "Dieta" });
   await expect(entreno.getByText("Todo correcto")).toBeVisible();
   await expect(dieta.getByText("Todo correcto")).toBeVisible();
+  const unknownFoods = dieta.getByRole("note", { name: "No están en tu biblioteca" });
+  await expect(unknownFoods).toContainText(newFood);
+  await expect(unknownFoods).not.toContainText(/copos de avena/i);
+  await expect(entreno.getByRole("note", { name: "No están en tu biblioteca" })).toHaveCount(0);
 
   // Dieta primero (el entreno navega a la ficha al terminar)
   const year = 2040 + (stamp % 40);
@@ -104,6 +111,7 @@ test("Excel: Jaime descarga la plantilla, la rellena y sube entreno y dieta de u
   const desayuno = lunes.meals.find((m) => m.slot === "breakfast")!;
   expect(desayuno.title).toBe("Porridge");
   expect(desayuno.meal_items[0]).toMatchObject({ quantity_g: 200, foods: { name: newFood, verified: false } });
+  expect(desayuno.meal_items).toHaveLength(2);
 
   // 4) Y el entreno
   await page.goto(`/panel/importar?cliente=${client!.id}`);
@@ -116,4 +124,16 @@ test("Excel: Jaime descarga la plantilla, la rellena y sube entreno y dieta de u
   await entreno.getByRole("button", { name: "Importar" }).click();
   await expect(page).toHaveURL(new RegExp(`/panel/clientes/${client!.id}/entreno`), { timeout: 20_000 });
   await expect(page.getByText(block).first()).toBeVisible();
+  const { data: blocks } = await db
+    .from("workout_blocks")
+    .select("workout_weeks(workout_sessions(title, session_parts(session_items(name, sort_order, exercises(name)))))")
+    .eq("client_id", client!.id)
+    .eq("name", block);
+  const pierna = blocks![0]!.workout_weeks.flatMap((w) => w.workout_sessions).find((x) => x.title === "Pierna")!;
+  const items = pierna.session_parts.flatMap((p) => p.session_items).sort((a, b) => a.sort_order - b.sort_order);
+  // Las dos casan con la biblioteca (la segunda, escrita sin tildes y en mayúsculas)
+  expect(items.map((i) => [i.name, (i.exercises as unknown as { name: string } | null)?.name])).toEqual([
+    [null, "Sentadilla trasera"],
+    [null, "Peso muerto rumano"],
+  ]);
 });

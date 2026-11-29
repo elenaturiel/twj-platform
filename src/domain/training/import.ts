@@ -1,5 +1,6 @@
 import { FORMATS, FORMATS_BY_MODALITY, type Format, type Modality, type Prescription } from "./prescription";
 import { parseDuration } from "./time";
+import { fillDown } from "@/domain/import/fill-down";
 
 /**
  * Importador de rutinas desde Excel/CSV. Cada fila = un ejercicio de una sesión.
@@ -168,6 +169,14 @@ export function parseWorkoutRows(rows: Record<string, unknown>[], mapping: Colum
       errors.push({ row: 0, field, message: `Falta asignar la columna «${meta.label}»` });
   }
   if (errors.length) return { blocks: [] as ParsedBlock[], errors, rowCount: rows.length };
+
+  // Bloque/semana escritos solo en la primera fila; día, modalidad y formato, por sesión
+  const h = (f: ImportField) => mapping[f];
+  rows = fillDown(rows, {
+    always: [h("block"), h("week")].filter((x): x is string => Boolean(x)),
+    group: h("session"),
+    followers: [h("day"), h("modality"), h("format")].filter((x): x is string => Boolean(x)),
+  });
 
   const blocks = new Map<string, ParsedBlock>();
   rows.forEach((row, i) => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -57,11 +57,13 @@ export function AvatarUpload({
 }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
+  const picked = useRef(false); // evita subirla dos veces
   const [pending, start] = useTransition();
   const [preview, setPreview] = useState<string | null>(currentUrl);
   const initial = (name.trim()[0] ?? "?").toUpperCase();
 
   function onFile(file: File) {
+    picked.current = true;
     start(async () => {
       let blob: Blob;
       try {
@@ -82,6 +84,13 @@ export function AvatarUpload({
       router.refresh();
     });
   }
+
+  // Si la foto se eligió antes de que la página terminara de cargar (conexión lenta)
+  useEffect(() => {
+    const f = input.current?.files?.[0];
+    if (f && !picked.current) onFile(f);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al montar
+  }, []);
 
   return (
     <div className="flex items-center gap-4">

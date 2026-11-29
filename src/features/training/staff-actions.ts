@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireScope } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 import { FORMATS_BY_MODALITY, type Format } from "@/domain/training/prescription";
-import type { ParsedBlock } from "@/domain/training/import";
+import { normalize, type ParsedBlock } from "@/domain/training/import";
 import { exerciseSchema, itemSchema, partSchema } from "./schemas";
 
 export type TrainingResult = { ok: true; id?: string } | { ok: false; error: string };
@@ -473,7 +473,8 @@ export async function importParsedBlocks(input: {
   if (!input.blocks.length) return fail("No hay nada que importar.");
   const supabase = await createClient();
   const { data: library } = await supabase.from("exercises").select("id, name");
-  const byName = new Map((library ?? []).map((e) => [e.name.toLowerCase(), e.id]));
+  // Sin mayúsculas, tildes ni signos: «Press Banca» = «press banca» = «Press-banca»
+  const byName = new Map((library ?? []).map((e) => [normalize(e.name), e.id]));
 
   let created = 0;
   for (const b of input.blocks) {
@@ -534,7 +535,7 @@ export async function importParsedBlocks(input: {
           if (!part) continue;
           await supabase.from("session_items").insert(
             p.items.map((it, ii) => {
-              const exerciseId = byName.get(it.exercise.toLowerCase()) ?? null;
+              const exerciseId = byName.get(normalize(it.exercise)) ?? null;
               return {
                 part_id: part.id,
                 client_id: input.clientId,

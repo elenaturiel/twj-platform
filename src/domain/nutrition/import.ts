@@ -1,5 +1,6 @@
 import { DAY_ALIASES, normalize } from "@/domain/training/import";
 import type { Slot } from "./macros";
+import { fillDown } from "@/domain/import/fill-down";
 
 /**
  * Importador de menús desde la pestaña «Dieta» de la plantilla de Excel.
@@ -109,6 +110,13 @@ export function parseDietRows(rows: Record<string, unknown>[], headers: string[]
     const v = h ? row[h] : "";
     return v === null || v === undefined ? "" : String(v).trim();
   };
+
+  // Semana, día y comida escritos solo en la primera fila del grupo; el plato, dentro de su comida
+  rows = fillDown(rows, {
+    always: [map.week, map.day].filter((x): x is string => Boolean(x)),
+    group: map.slot,
+    followers: [map.title].filter((x): x is string => Boolean(x)),
+  });
 
   const weeks = new Map<number, ParsedDietWeek>();
   const foods = new Map<string, string>(); // normalizado → como lo escribió Jaime

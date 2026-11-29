@@ -13,9 +13,11 @@ import { DietImport } from "@/features/nutrition/ui/diet-import";
 export function ImportCenter({
   clients,
   defaultClientId,
+  library = { exercises: [], foods: [] },
 }: {
   clients: { id: string; name: string }[];
   defaultClientId?: string;
+  library?: { exercises: string[]; foods: string[] };
 }) {
   const [file, setFile] = useState<{
     key: number;
@@ -101,6 +103,7 @@ export function ImportCenter({
             key={`t${file.key}`}
             clients={clients}
             defaultClientId={defaultClientId}
+            library={library.exercises}
             sheet={{ fileName: file.name, headers: file.training!.headers, rows: file.training!.rows }}
           />
         </section>
@@ -112,6 +115,7 @@ export function ImportCenter({
             key={`d${file.key}`}
             clients={clients}
             defaultClientId={defaultClientId}
+            library={library.foods}
             sheet={{ fileName: file.name, headers: file.diet!.headers, rows: file.diet!.rows }}
           />
         </section>
