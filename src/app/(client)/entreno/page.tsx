@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CheckCircle2, ChevronRight, Dumbbell, History, Trophy } from "lucide-react";
+import { CheckCircle2, ChevronRight, Dumbbell, History, Trophy, Watch } from "lucide-react";
 import { requireClientWithAccess } from "@/lib/auth/dal";
 import { todayInMadrid } from "@/lib/dates";
 import { getTrainingOverview } from "@/features/training/queries";
@@ -121,6 +121,11 @@ function Links() {
       <Button asChild variant="outline">
         <Link href="/entreno/records">
           <Trophy className="size-4" /> Récords
+        </Link>
+      </Button>
+      <Button asChild variant="outline" className="col-span-2">
+        <Link href="/entreno/historial#reloj">
+          <Watch className="size-4" /> Subir actividad del reloj
         </Link>
       </Button>
     </div>

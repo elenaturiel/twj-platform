@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AssignTemplateForm, CreateBlockForm } from "@/features/training/ui/block-forms";
 import { LOG_SELECT, LogsList, type LogWithSets } from "@/features/training/ui/logs-list";
 import { formatDate } from "@/features/clients/ui";
+import { ACTIVITY_SELECT, ActivityList, type ActivityRow } from "@/features/activity/ui/activity-list";
 
 const STATUS = { draft: "Borrador", active: "Publicado", done: "Terminado" } as const;
 
@@ -17,26 +18,33 @@ export default async function ClientTraining({ params }: PageProps<"/panel/clien
   const today = todayInMadrid();
   const nextMonday = addDays(today, (7 - weekdayMondayFirst(today)) % 7 || 7);
 
-  const [{ data: blocks }, { data: templates }, { data: logs }, { data: prs }] = await Promise.all([
-    supabase
-      .from("workout_blocks")
-      .select("id, name, goal, starts_on, status, workout_weeks(id)")
-      .eq("client_id", id)
-      .order("starts_on", { ascending: false, nullsFirst: true }),
-    supabase.from("workout_blocks").select("id, workout_templates!inner(name)").not("template_id", "is", null),
-    supabase
-      .from("workout_logs")
-      .select(LOG_SELECT)
-      .eq("client_id", id)
-      .order("started_at", { ascending: false })
-      .limit(10),
-    supabase
-      .from("personal_records")
-      .select("id, record_type, record_key, value, unit, achieved_at, exercises(name)")
-      .eq("client_id", id)
-      .order("achieved_at", { ascending: false })
-      .limit(10),
-  ]);
+  const [{ data: blocks }, { data: templates }, { data: logs }, { data: prs }, { data: activities }] =
+    await Promise.all([
+      supabase
+        .from("workout_blocks")
+        .select("id, name, goal, starts_on, status, workout_weeks(id)")
+        .eq("client_id", id)
+        .order("starts_on", { ascending: false, nullsFirst: true }),
+      supabase.from("workout_blocks").select("id, workout_templates!inner(name)").not("template_id", "is", null),
+      supabase
+        .from("workout_logs")
+        .select(LOG_SELECT)
+        .eq("client_id", id)
+        .order("started_at", { ascending: false })
+        .limit(10),
+      supabase
+        .from("personal_records")
+        .select("id, record_type, record_key, value, unit, achieved_at, exercises(name)")
+        .eq("client_id", id)
+        .order("achieved_at", { ascending: false })
+        .limit(10),
+      supabase
+        .from("activities")
+        .select(ACTIVITY_SELECT)
+        .eq("client_id", id)
+        .order("started_at", { ascending: false })
+        .limit(10),
+    ]);
   const base = `/panel/clientes/${id}/entreno`;
 
   return (
@@ -85,6 +93,14 @@ export default async function ClientTraining({ params }: PageProps<"/panel/clien
               </Link>
               .
             </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Actividades del reloj</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ActivityList activities={(activities ?? []) as unknown as ActivityRow[]} />
           </CardContent>
         </Card>
         <Card>

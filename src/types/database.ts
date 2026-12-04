@@ -23,7 +23,33 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "affiliate_clicks": {
+            "activities": {
+                  Row: {
+                    "ascent_m": number | null,"avg_cadence": number | null,"avg_hr": number | null,"avg_power": number | null,"avg_speed_mps": number | null,"calories": number | null,"client_id": string,"comment": string | null,"created_at": string,"descent_m": number | null,"device": string | null,"distance_m": number | null,"elapsed_s": number,"extra": NonNullable<Json>,"file_name": string | null,"id": string,"laps": NonNullable<Json>,"max_cadence": number | null,"max_hr": number | null,"max_power": number | null,"max_speed_mps": number | null,"moving_s": number | null,"series": NonNullable<Json>,"source": string,"sport": string,"started_at": string,"title": string | null,"updated_at": string,"workout_log_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ascent_m"?: number | null,"avg_cadence"?: number | null,"avg_hr"?: number | null,"avg_power"?: number | null,"avg_speed_mps"?: number | null,"calories"?: number | null,"client_id": string,"comment"?: string | null,"created_at"?: string,"descent_m"?: number | null,"device"?: string | null,"distance_m"?: number | null,"elapsed_s": number,"extra"?: NonNullable<Json>,"file_name"?: string | null,"id"?: string,"laps"?: NonNullable<Json>,"max_cadence"?: number | null,"max_hr"?: number | null,"max_power"?: number | null,"max_speed_mps"?: number | null,"moving_s"?: number | null,"series"?: NonNullable<Json>,"source": string,"sport"?: string,"started_at": string,"title"?: string | null,"updated_at"?: string,"workout_log_id"?: string | null
+                  }
+                  Update: {
+                    "ascent_m"?: number | null,"avg_cadence"?: number | null,"avg_hr"?: number | null,"avg_power"?: number | null,"avg_speed_mps"?: number | null,"calories"?: number | null,"client_id"?: string,"comment"?: string | null,"created_at"?: string,"descent_m"?: number | null,"device"?: string | null,"distance_m"?: number | null,"elapsed_s"?: number,"extra"?: NonNullable<Json>,"file_name"?: string | null,"id"?: string,"laps"?: NonNullable<Json>,"max_cadence"?: number | null,"max_hr"?: number | null,"max_power"?: number | null,"max_speed_mps"?: number | null,"moving_s"?: number | null,"series"?: NonNullable<Json>,"source"?: string,"sport"?: string,"started_at"?: string,"title"?: string | null,"updated_at"?: string,"workout_log_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "activities_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "activities_workout_log_id_fkey"
+      columns: ["workout_log_id"]
+isOneToOne: false
+      referencedRelation: "workout_logs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"affiliate_clicks": {
                   Row: {
                     "clicked_at": string,"client_id": string | null,"id": number,"link_id": string
                   }
