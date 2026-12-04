@@ -497,6 +497,38 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"client_supplements": {
+                  Row: {
+                    "affiliate_link_id": string | null,"client_id": string,"created_at": string,"created_by": string | null,"dose": string | null,"id": string,"name": string,"notes": string | null,"sort_order": number,"timing": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "affiliate_link_id"?: string | null,"client_id": string,"created_at"?: string,"created_by"?: string | null,"dose"?: string | null,"id"?: string,"name": string,"notes"?: string | null,"sort_order"?: number,"timing"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "affiliate_link_id"?: string | null,"client_id"?: string,"created_at"?: string,"created_by"?: string | null,"dose"?: string | null,"id"?: string,"name"?: string,"notes"?: string | null,"sort_order"?: number,"timing"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "client_supplements_affiliate_link_id_fkey"
+      columns: ["affiliate_link_id"]
+isOneToOne: false
+      referencedRelation: "affiliate_links"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "client_supplements_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "client_supplements_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"clients": {
                   Row: {
                     "billing_interval": string,"billing_mode": string,"cancelled_at": string | null,"checkin_frequency_days": number | null,"checkin_weekday": number | null,"created_at": string,"guardian_status": string,"id": string,"is_minor": boolean,"last_activity_at": string | null,"modalities": (string)[],"onboarding_completed_at": string | null,"plan_id": string | null,"profile_id": string,"referral_code": string | null,"started_at": string | null,"status": string,"stripe_customer_id": string | null,"tags": (string)[],"updated_at": string

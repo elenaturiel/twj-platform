@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDate } from "@/features/clients/ui";
+import { ClientSupplements } from "@/features/nutrition/ui/client-supplements";
 
 export default async function ClientNutrition({ params, searchParams }: PageProps<"/panel/clientes/[id]/nutricion">) {
   const viewer = await requireStaff();
@@ -22,38 +23,54 @@ export default async function ClientNutrition({ params, searchParams }: PageProp
       ? mondayOf(sp.semana)
       : mondayOf(todayInMadrid());
   const supabase = await createClient();
-  const [plan, foods, { data: intake }, { data: templates }, { data: prev }, { data: requests }, { data: notes }] =
-    await Promise.all([
-      getClientPlanForWeek(id, week),
-      getFoods(),
-      supabase
-        .from("client_intake")
-        .select("allergens, allergy_notes, food_budget_cents, food_budget_period")
-        .eq("client_id", id)
-        .maybeSingle(),
-      supabase.from("meal_plans").select("id, meal_templates!inner(name)").not("template_id", "is", null),
-      supabase
-        .from("meal_plans")
-        .select("id")
-        .eq("client_id", id)
-        .lt("week_start", week)
-        .order("week_start", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-      supabase
-        .from("meal_change_requests")
-        .select("id, day_index, reason, status, response, created_at, meals(slot, title)")
-        .eq("client_id", id)
-        .order("created_at", { ascending: false })
-        .limit(20),
-      supabase
-        .from("day_notes")
-        .select("id, date, body, author_id, created_at, profiles(full_name)")
-        .eq("client_id", id)
-        .gte("date", week)
-        .lte("date", addDays(week, 6))
-        .order("created_at"),
-    ]);
+  const [
+    plan,
+    foods,
+    { data: intake },
+    { data: templates },
+    { data: prev },
+    { data: requests },
+    { data: notes },
+    { data: supplements },
+    { data: affiliateLinks },
+  ] = await Promise.all([
+    getClientPlanForWeek(id, week),
+    getFoods(),
+    supabase
+      .from("client_intake")
+      .select("allergens, allergy_notes, food_budget_cents, food_budget_period")
+      .eq("client_id", id)
+      .maybeSingle(),
+    supabase.from("meal_plans").select("id, meal_templates!inner(name)").not("template_id", "is", null),
+    supabase
+      .from("meal_plans")
+      .select("id")
+      .eq("client_id", id)
+      .lt("week_start", week)
+      .order("week_start", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from("meal_change_requests")
+      .select("id, day_index, reason, status, response, created_at, meals(slot, title)")
+      .eq("client_id", id)
+      .order("created_at", { ascending: false })
+      .limit(20),
+    supabase
+      .from("day_notes")
+      .select("id, date, body, author_id, created_at, profiles(full_name)")
+      .eq("client_id", id)
+      .gte("date", week)
+      .lte("date", addDays(week, 6))
+      .order("created_at"),
+    supabase
+      .from("client_supplements")
+      .select("id, name, dose, timing, notes, affiliate_link_id")
+      .eq("client_id", id)
+      .order("sort_order")
+      .order("created_at"),
+    supabase.from("affiliate_links").select("id, label").eq("is_active", true).order("sort_order"),
+  ]);
   const base = `/panel/clientes/${id}/nutricion`;
   const notesByDate = (d: string): DayNote[] =>
     (notes ?? [])
@@ -134,6 +151,14 @@ export default async function ClientNutrition({ params, searchParams }: PageProp
               </div>
             ))}
             {!requests?.length ? <p className="text-muted-foreground">Sin solicitudes.</p> : null}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Suplementos</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ClientSupplements clientId={id} items={supplements ?? []} links={affiliateLinks ?? []} />
           </CardContent>
         </Card>
         <Card>

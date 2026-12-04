@@ -25,6 +25,7 @@ export const NOTIFICATION_TYPES: NotificationTypeInfo[] = [
   { type: "checkin_reviewed", label: "Respuesta a tu check-in", group: "Seguimiento", audience: "client" },
   { type: "menu_published", label: "Menú de la semana publicado", group: "Comida", audience: "client" },
   { type: "meal_change_answered", label: "Respuesta a cambios de menú", group: "Comida", audience: "client" },
+  { type: "supplements_updated", label: "Cambios en tu pauta de suplementos", group: "Comida", audience: "client" },
   { type: "renewal_upcoming", label: "Próxima renovación", group: "Pagos", audience: "client", critical: true },
   { type: "payment_failed", label: "Pago fallido", group: "Pagos", audience: "client", critical: true },
   { type: "extra_session_paid", label: "Sesión extra pagada", group: "Pagos", audience: "client" },
