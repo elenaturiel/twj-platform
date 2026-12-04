@@ -7,7 +7,15 @@ test("el cliente registra un entreno y queda en su historial", async ({ page }) 
 
   await page.goto("/entreno");
   await page.locator('a[href^="/entreno/sesion/"]').first().click();
+  // Entrar a mirar el entreno no pone en marcha el cronómetro
+  const clock = page.getByLabel("Tiempo total");
+  const atStart = await clock.innerText();
+  await page.waitForTimeout(1_500);
+  await expect(clock).toHaveText(atStart);
+  await expect(page.getByRole("button", { name: "Terminar entreno" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Comenzar entreno" }).click();
   await expect(page.getByRole("button", { name: "Terminar entreno" })).toBeVisible();
+  await expect(clock).not.toHaveText(atStart, { timeout: 5_000 });
 
   // Primera serie de la sesión: rellena lo que pida el ejercicio y la marca como hecha
   const firstReps = page.getByLabel("Reps serie 1").first();

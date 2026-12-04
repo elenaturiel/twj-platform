@@ -33,7 +33,8 @@ type SetRow = {
   distance: string;
   done: boolean;
 };
-type Draft = { logId: string; startedAt: string; sets: Record<string, SetRow[]> };
+// startedAt es null hasta que el cliente pulsa «Comenzar entreno»: puede estar solo mirándolo
+type Draft = { logId: string; startedAt: string | null; sets: Record<string, SetRow[]> };
 
 export type PreviousSets = Record<
   string,
@@ -98,7 +99,7 @@ export function WorkoutPlayer({
       const sets: Record<string, SetRow[]> = {};
       for (const p of parts)
         for (const it of p.session_items) sets[it.id] = Array.from({ length: plannedSets(it.prescription) }, emptyRow);
-      setDraft({ logId: uuid(), startedAt: new Date().toISOString(), sets });
+      setDraft({ logId: uuid(), startedAt: null, sets });
     });
   }, [sessionId, parts]);
 
@@ -132,6 +133,7 @@ export function WorkoutPlayer({
         : d,
     );
   }, []);
+  const begin = () => setDraft((d) => (d && !d.startedAt ? { ...d, startedAt: new Date().toISOString() } : d));
   const addRow = (itemId: string) =>
     setDraft((d) => (d ? { ...d, sets: { ...d.sets, [itemId]: [...(d.sets[itemId] ?? []), emptyRow()] } } : d));
 
@@ -142,7 +144,8 @@ export function WorkoutPlayer({
         .filter((s) => s.done).length
     : 0;
   // `now` se refresca cada 500 ms: justo al cargar puede ser anterior a startedAt
-  const elapsed = draft ? Math.max(0, Math.floor((now - new Date(draft.startedAt).getTime()) / 1000)) : 0;
+  const started = Boolean(draft?.startedAt);
+  const elapsed = draft?.startedAt ? Math.max(0, Math.floor((now - new Date(draft.startedAt).getTime()) / 1000)) : 0;
 
   function finish(form: { rpe: number | null; feeling: number | null; comment: string }) {
     if (!draft) return;
@@ -164,12 +167,13 @@ export function WorkoutPlayer({
       ),
     );
     // Duración con el reloj real al guardar (no con el último tick del cronómetro)
-    const totalTime = Math.max(0, Math.floor((Date.now() - new Date(draft.startedAt).getTime()) / 1000));
+    const startedAt = draft.startedAt ?? new Date().toISOString();
+    const totalTime = Math.max(0, Math.floor((Date.now() - new Date(startedAt).getTime()) / 1000));
     const log = {
       id: draft.logId,
       session_id: sessionId,
       title,
-      started_at: draft.startedAt,
+      started_at: startedAt,
       completed_at: new Date().toISOString(),
       total_time_s: totalTime,
       session_rpe: form.rpe,
@@ -214,7 +218,10 @@ export function WorkoutPlayer({
 
       <div className="sticky top-14 z-20 -mx-4 flex items-center gap-3 border-b bg-background/95 px-4 py-2 backdrop-blur">
         <Timer className="size-4 text-accent" aria-hidden />
-        <span className="font-mono text-lg tabular-nums" aria-label="Tiempo total">
+        <span
+          className={cn("font-mono text-lg tabular-nums", !started && "text-muted-foreground")}
+          aria-label="Tiempo total"
+        >
           {formatDuration(elapsed)}
         </span>
         <span className="text-xs text-muted-foreground">
@@ -240,15 +247,24 @@ export function WorkoutPlayer({
           previous={previous}
           update={update}
           addRow={addRow}
-          onSetDone={(restS) => restS && setRest({ until: Date.now() + restS * 1000, total: restS })}
+          onSetDone={(restS) => {
+            begin(); // si marca una serie sin haber pulsado «Comenzar», ya está entrenando
+            if (restS) setRest({ until: Date.now() + restS * 1000, total: restS });
+          }}
         />
       ))}
 
       <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 border-t bg-background/95 p-3 backdrop-blur">
         <div className="mx-auto max-w-lg">
-          <Button className="w-full" size="lg" onClick={() => setFinishOpen(true)} disabled={pending}>
-            Terminar entreno
-          </Button>
+          {started ? (
+            <Button className="w-full" size="lg" onClick={() => setFinishOpen(true)} disabled={pending}>
+              Terminar entreno
+            </Button>
+          ) : (
+            <Button className="w-full" size="lg" onClick={begin}>
+              <Play className="size-4" aria-hidden /> Comenzar entreno
+            </Button>
+          )}
         </div>
       </div>
 
