@@ -158,13 +158,20 @@ language sql security definer set search_path = '' as $$
 $$;
 revoke all on function public.call_cron(text) from public, anon, authenticated;
 
-select cron.schedule('twj-notifications', '* * * * *',  $$ select public.call_cron('notifications') $$); -- cola de email/push
+-- Las dos tareas de cada minuto solo llaman a Vercel si hay algo pendiente (cada llamada gasta CPU del plan gratuito).
+select cron.schedule('twj-notifications', '* * * * *', $$
+  select public.call_cron('notifications')
+  where exists (select 1 from public.notification_outbox where status = 'pending' and digest = false and scheduled_for <= now())
+$$); -- cola de email/push
 select cron.schedule('twj-billing',       '0 7 * * *',  $$ select public.call_cron('billing') $$);       -- 08:00/09:00 Madrid
 select cron.schedule('twj-digest',        '0 19 * * *', $$ select public.call_cron('digest') $$);        -- resumen diario
 select cron.schedule('twj-checkins',      '30 6 * * *', $$ select public.call_cron('checkins') $$);      -- check-ins del día
 select cron.schedule('twj-agenda',        '*/15 * * * *', $$ select public.call_cron('agenda') $$);     -- recordatorios 24 h / 1 h y créditos del mes
 select cron.schedule('twj-engagement',    '15 3 * * *', $$ select public.call_cron('engagement') $$);   -- rachas, retos y medallas
-select cron.schedule('twj-hyrox',         '* * * * *',  $$ select public.call_cron('hyrox') $$);         -- emails masivos HYROX por tandas
+select cron.schedule('twj-hyrox', '* * * * *', $$
+  select public.call_cron('hyrox')
+  where exists (select 1 from public.hyrox_mailings where status in ('queued', 'sending'))
+$$); -- emails masivos HYROX por tandas
 select cron.schedule('twj-privacy',       '0 4 * * 1',  $$ select public.call_cron('privacy') $$);       -- anonimiza bajas con plazo vencido
 ```
 
